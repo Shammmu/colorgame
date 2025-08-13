@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ultimate Color Game</title>
+  <meta name="description" content="Test your eyes. Challenge your mind. Play with colors like never before!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg: #0b0f14;           /* default theme: Aurora */
+      --surface: #121823;
+      --surface-2: #10151f;
+      --text: #e8f0ff;
+      --muted: #9bb0d0;
+      --accent: linear-gradient(135deg, #7cf7ff 0%, #7b61ff 50%, #ff6ea8 100%);
+      --ok: #25d37c;
+      --warn: #ffcc00;
+      --bad: #ff5d6c;
+      --glow: 0 10px 30px rgba(124,247,255,.25);
+      --radius: 20px;
+    }
+    /* Theme: Sunset */
+    [data-theme="sunset"]{
+      --bg: #0f0a0a; --surface: #1a1212; --surface-2:#171010; --text:#fff4eb; --muted:#e3c2b1;
+      --accent: linear-gradient(135deg, #ff9a62, #ff5e7e 60%, #c44dff);
+      --ok:#4be08c; --warn:#ffcd3c; --bad:#ff6b6b;
+    }
+    /* Theme: Ocean */
+    [data-theme="ocean"]{
+      --bg:#03121a; --surface:#071c27; --surface-2:#061823; --text:#e6fbff; --muted:#a8d6e3;
+      --accent: linear-gradient(135deg, #00f5d4, #00bbf9 50%, #4361ee);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg); color: var(--text);
+      overflow-x:hidden;
+    }
+    a{color:inherit; text-decoration:none}
+    button{font:inherit}
+
+    /* Layout */
+    .container{max-width:1100px; margin:0 auto; padding:16px}
+    header{
+      position:sticky; top:0; z-index:50; backdrop-filter:saturate(120%) blur(8px);
+      background: linear-gradient(to bottom, rgba(8,12,18,.8), rgba(8,12,18,.35));
+      border-bottom:1px solid rgba(255,255,255,.06)
+    }
+    .nav{display:flex; align-items:center; gap:12px; padding:12px 0}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.5px}
+    .brand .logo{width:36px; height:36px; border-radius:12px; background:var(--accent); box-shadow:var(--glow)}
+    .spacer{flex:1}
+    .btn{padding:10px 16px; border-radius:14px; border:1px solid rgba(255,255,255,.08); background:var(--surface); color:var(--text); cursor:pointer; transition:.2s transform,.2s box-shadow,.2s background;}
+    .btn:hover{transform:translateY(-1px); box-shadow:0 8px 20px rgba(0,0,0,.25)}
+    .btn.primary{background:var(--accent); border:none; color:#0a0a0a; font-weight:700; box-shadow:var(--glow)}
+    .btn.ghost{background:transparent}
+    .pill{padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); font-size:12px}
+
+    main{min-height:calc(100vh - 70px)}
+
+    /* Sections */
+    section{display:none; padding:32px 0}
+    section.active{display:block}
+
+    /* Hero */
+    .hero{
+      display:grid; grid-template-columns:1.1fr .9fr; gap:24px; align-items:center;
+    }
+    .hero-card{
+      position:relative; border-radius:var(--radius); background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.08); padding:18px; overflow:hidden; min-height:320px
+    }
+    .glow-ring{position:absolute; inset:-40%; background:var(--accent); filter:blur(60px); opacity:.35}
+    .grid-preview{display:grid; grid-template-columns:repeat(6,1fr); gap:8px}
+    .cell{aspect-ratio:1/1; border-radius:12px; border:1px solid rgba(255,255,255,.06)}
+
+    .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:16px}
+    .kpi{border-radius:16px; background:var(--surface); border:1px solid rgba(255,255,255,.06); padding:14px}
+
+    .teasers{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:18px}
+    .teaser{border-radius:16px; padding:14px; background:var(--surface-2); border:1px solid rgba(255,255,255,.06)}
+
+    /* Game UI */
+    .game-wrap{display:grid; gap:16px}
+    .topbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+    .progress{height:10px; background:rgba(255,255,255,.1); border-radius:999px; overflow:hidden}
+    .progress > div{height:100%; background:var(--accent); width:0%}
+    .board{display:grid; gap:10px; justify-content:center}
+    .hud{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    .stat{background:var(--surface); border:1px solid rgba(255,255,255,.08); padding:8px 12px; border-radius:12px}
+
+    .swatch{width:48px; height:48px; border-radius:12px; border:1px solid rgba(255,255,255,.08)}
+    .swatch-lg{width:90px; height:90px; border-radius:18px; border:2px solid rgba(255,255,255,.08)}
+
+    .panel{border-radius:18px; background:var(--surface); border:1px solid rgba(255,255,255,.08); padding:16px}
+
+    /* Forms */
+    label{font-size:14px; color:var(--muted)}
+    input[type="range"]{width:100%}
+    .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+
+    /* Leaderboard */
+    table{width:100%; border-collapse:collapse}
+    th,td{padding:10px; border-bottom:1px solid rgba(255,255,255,.08); text-align:left}
+    th{color:var(--muted); font-weight:600}
+
+    /* Mobile */
+    @media (max-width: 900px){
+      .hero{grid-template-columns:1fr;}
+      .teasers{grid-template-columns:1fr}
+      .kpis{grid-template-columns:1fr 1fr}
+    }
+    @media (max-width: 600px){
+      .kpis{grid-template-columns:1fr}
+    }
+
+    /* Accessibility: color-blind patterns */
+    .pattern-stripes{background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.2) 0 6px, transparent 6px 12px)}
+    .pattern-dots{background-image: radial-gradient(rgba(0,0,0,.24) 1px, transparent 1px); background-size:10px 10px}
+
+    .hidden{display:none !important}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand"><div class="logo" aria-hidden="true"></div><span>Ultimate Color Game</span></div>
+      <div class="spacer"></div>
+      <a class="btn ghost" href="#/">Home</a>
+      <a class="btn ghost" href="#/play">Play</a>
+      <a class="btn ghost" href="#/leaderboard">Leaderboard</a>
+      <a class="btn ghost" href="#/settings">Settings</a>
+      <button id="playNowTop" class="btn primary">Play Now</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <section id="home" class="active" aria-labelledby="homeTitle">
+      <div class="hero">
+        <div>
+          <h1 id="homeTitle" style="font-size:clamp(28px,4vw,52px); line-height:1.05; margin:.2em 0 .4em">Test your eyes. Challenge your mind.<br/> Play with colors like never before!</h1>
+          <p style="color:var(--muted); max-width:52ch">Fast, beautiful, and intuitive color challenges for everyone — from kids to designers. Win streaks, climb leaderboards, and unlock gorgeous themes while you learn color theory without even trying.</p>
+          <div style="display:flex; gap:12px; margin:18px 0 8px">
+            <a href="#/play" class="btn primary" aria-label="Play Now">Play Now</a>
+            <a href="#/daily" class="btn" aria-label="Daily Challenge">Daily Challenge</a>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><div class="pill">Daily Streak</div><div style="font-size:28px; font-weight:800" id="kpi-streak">0 🔥</div></div>
+            <div class="kpi"><div class="pill">Best Score</div><div style="font-size:28px; font-weight:800" id="kpi-best">0 ⭐</div></div>
+            <div class="kpi"><div class="pill">Players Online</div><div style="font-size:28px; font-weight:800" id="kpi-online">1,024 🌍</div></div>
+          </div>
+          <div class="teasers">
+            <a class="teaser" href="#/play/hue"><b>Hue Guess</b><br/><span style="color:var(--muted)">Find the odd shade</span></a>
+            <a class="teaser" href="#/play/match"><b>Color Match</b><br/><span style="color:var(--muted)">Pick the right swatch</span></a>
+            <a class="teaser" href="#/play/mix"><b>Mix & Win</b><br/><span style="color:var(--muted)">Recreate the target color</span></a>
+          </div>
+        </div>
+        <div class="hero-card" aria-hidden="true">
+          <div class="glow-ring"></div>
+          <div id="heroGrid" class="grid-preview"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAY HUB -->
+    <section id="play" aria-labelledby="playTitle">
+      <h2 id="playTitle" style="font-size:clamp(22px,3vw,34px); margin:0 0 10px">Choose a Mode</h2>
+      <p style="color:var(--muted); margin-top:0">Three modes, endless satisfaction. Each round is under 3 minutes — perfect for quick focus boosts.</p>
+      <div class="teasers">
+        <div class="teaser">
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div><b>Hue Guess</b><div style="color:var(--muted)">Find the odd shade in a grid.</div></div>
+            <a href="#/play/hue" class="btn">Play</a>
+          </div>
+        </div>
+        <div class="teaser">
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div><b>Color Match</b><div style="color:var(--muted)">Match the target swatch before time runs out.</div></div>
+            <a href="#/play/match" class="btn">Play</a>
+          </div>
+        </div>
+        <div class="teaser">
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div><b>Mix & Win</b><div style="color:var(--muted)">Use RGB sliders to recreate the color.</div></div>
+            <a href="#/play/mix" class="btn">Play</a>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <b>Photo Colors</b>
+        <p style="color:var(--muted); margin-top:6px">Upload a photo to pull real-world colors into your challenges.</p>
+        <input type="file" id="photoInput" accept="image/*" />
+        <canvas id="photoCanvas" class="hidden" width="320" height="240"></canvas>
+        <div style="display:flex; gap:8px; margin-top:8px" id="photoSwatches"></div>
+      </div>
+    </section>
+
+    <!-- MODE: HUE GUESS -->
+    <section id="mode-hue" aria-labelledby="hueTitle">
+      <div class="game-wrap">
+        <div class="topbar">
+          <h2 id="hueTitle">Hue Guess</h2>
+          <div class="spacer"></div>
+          <div class="hud">
+            <div class="stat">Score: <b id="hueScore">0</b></div>
+            <div class="stat">Time: <b id="hueTime">60</b>s</div>
+            <button class="btn" id="hueRestart">Restart</button>
+            <a class="btn ghost" href="#/play">Exit</a>
+          </div>
+        </div>
+        <div class="progress"><div id="hueProgress"></div></div>
+        <div id="hueBoard" class="board" aria-label="Hue board"></div>
+      </div>
+    </section>
+
+    <!-- MODE: COLOR MATCH -->
+    <section id="mode-match" aria-labelledby="matchTitle">
+      <div class="game-wrap">
+        <div class="topbar">
+          <h2 id="matchTitle">Color Match</h2>
+          <div class="spacer"></div>
+          <div class="hud">
+            <div class="stat">Score: <b id="matchScore">0</b></div>
+            <div class="stat">Time: <b id="matchTime">60</b>s</div>
+            <button class="btn" id="matchRestart">Restart</button>
+            <a class="btn ghost" href="#/play">Exit</a>
+          </div>
+        </div>
+        <div class="progress"><div id="matchProgress"></div></div>
+        <div class="panel grid-2">
+          <div>
+            <div style="display:flex; align-items:center; gap:12px">
+              <div id="matchTarget" class="swatch-lg" aria-label="Target color"></div>
+              <div>
+                <div style="color:var(--muted); font-size:12px">Target</div>
+                <div id="matchHex" style="font-weight:700"></div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="color:var(--muted); margin-bottom:6px">Choose the matching swatch:</div>
+            <div id="matchChoices" style="display:flex; flex-wrap:wrap; gap:10px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE: MIX & WIN -->
+    <section id="mode-mix" aria-labelledby="mixTitle">
+      <div class="game-wrap">
+        <div class="topbar">
+          <h2 id="mixTitle">Mix & Win</h2>
+          <div class="spacer"></div>
+          <div class="hud">
+            <div class="stat">Score: <b id="mixScore">0</b></div>
+            <div class="stat">Time: <b id="mixTime">60</b>s</div>
+            <button class="btn" id="mixRestart">Restart</button>
+            <a class="btn ghost" href="#/play">Exit</a>
+          </div>
+        </div>
+        <div class="progress"><div id="mixProgress"></div></div>
+        <div class="panel">
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap">
+            <div id="mixTarget" class="swatch-lg" aria-label="Target color"></div>
+            <div>
+              <div style="color:var(--muted); font-size:12px">Target</div>
+              <div id="mixTargetHex" style="font-weight:700"></div>
+            </div>
+            <div class="spacer"></div>
+            <div id="mixCurrent" class="swatch-lg" aria-label="Your mix"></div>
+            <div>
+              <div style="color:var(--muted); font-size:12px">Your Mix</div>
+              <div id="mixCurrentHex" style="font-weight:700"></div>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:14px">
+            <div>
+              <label for="rRange">Red</label>
+              <input type="range" id="rRange" min="0" max="255" value="128" />
+            </div>
+            <div>
+              <label for="gRange">Green</label>
+              <input type="range" id="gRange" min="0" max="255" value="128" />
+            </div>
+            <div>
+              <label for="bRange">Blue</label>
+              <input type="range" id="bRange" min="0" max="255" value="128" />
+            </div>
+            <div style="display:flex; align-items:flex-end; gap:8px">
+              <button class="btn" id="mixSubmit">Submit Guess</button>
+              <span id="mixDelta" class="pill">Δ 0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DAILY CHALLENGE -->
+    <section id="daily" aria-labelledby="dailyTitle">
+      <h2 id="dailyTitle">Daily Challenge</h2>
+      <p style="color:var(--muted)">Beat today's color to extend your streak. One chance, one score.</p>
+      <div class="panel">
+        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap">
+          <div id="dailyTarget" class="swatch-lg"></div>
+          <div>
+            <div style="color:var(--muted); font-size:12px">Today's Color</div>
+            <div id="dailyHex" style="font-weight:700"></div>
+          </div>
+          <div class="spacer"></div>
+          <button class="btn primary" id="dailyStart">Start 60s Round</button>
+        </div>
+        <div id="dailyPlayArea" class="hidden" style="margin-top:16px">
+          <div class="progress"><div id="dailyProgress"></div></div>
+          <div id="dailyChoices" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px"></div>
+          <div class="hud" style="margin-top:10px">
+            <div class="stat">Score: <b id="dailyScore">0</b></div>
+            <div class="stat">Time: <b id="dailyTime">60</b>s</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD -->
+    <section id="leaderboard" aria-labelledby="lbTitle">
+      <h2 id="lbTitle">Global Leaderboard (Local Demo)</h2>
+      <p style="color:var(--muted)">This demo stores scores locally. Hook up an API later for real-time global rankings.</p>
+      <div class="panel">
+        <table aria-label="Leaderboard table">
+          <thead><tr><th>Mode</th><th>Player</th><th>Score</th><th>Date</th></tr></thead>
+          <tbody id="lbBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">Settings & Accessibility</h2>
+      <div class="panel">
+        <div style="display:grid; gap:12px; max-width:700px">
+          <div class="grid-2">
+            <div>
+              <label>Theme</label>
+              <div style="display:flex; gap:10px; margin-top:6px">
+                <button class="btn" data-theme-btn="aurora">Aurora</button>
+                <button class="btn" data-theme-btn="sunset">Sunset</button>
+                <button class="btn" data-theme-btn="ocean">Ocean</button>
+              </div>
+            </div>
+            <div>
+              <label>Sound</label>
+              <div style="display:flex; gap:10px; margin-top:6px">
+                <button class="btn" id="soundToggle">On</button>
+                <span class="pill">Auditory feedback for correct/incorrect</span>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label>Color-Blind Friendly Mode</label>
+              <div style="display:flex; gap:10px; margin-top:6px">
+                <button class="btn" id="cbToggle">Off</button>
+                <span class="pill">Adds patterns/texture cues</span>
+              </div>
+            </div>
+            <div>
+              <label>Reset</label>
+              <div style="display:flex; gap:10px; margin-top:6px">
+                <button class="btn" id="resetData">Reset Progress</button>
+                <span class="pill">Clears scores & streaks (local)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 404 -->
+    <section id="notfound">
+      <h2>Page not found</h2>
+      <p><a href="#/">Return Home</a></p>
+    </section>
+  </main>
+
+  <footer class="container" style="opacity:.7; padding:30px 16px 60px">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+      <span class="pill">Built for the web</span>
+      <span class="pill">Mobile‑first</span>
+      <span class="pill">Learn while you play</span>
+    </div>
+  </footer>
+
+  <script>
+    /******************** Utils ********************/
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+    const clamp = (min, value, max) => Math.max(min, Math.min(value, max));
+
+    const rand = (n=1) => Math.random() * n;
+    const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+    const toHex = v => v.toString(16).padStart(2,'0');
+    const rgbToHex = (r,g,b) => `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+
+    function hslToRgb(h, s, l){
+      s/=100; l/=100;
+      const k = n => (n + h/30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      return [Math.round(255*f(0)), Math.round(255*f(8)), Math.round(255*f(4))];
+    }
+
+    const hslToHex = (h,s,l) => {
+      const [r,g,b] = hslToRgb(h,s,l); return rgbToHex(r,g,b);
+    }
+
+    function hexToRgb(hex){
+      const v = hex.replace('#','');
+      return [parseInt(v.slice(0,2),16), parseInt(v.slice(2,4),16), parseInt(v.slice(4,6),16)];
+    }
+
+    const distance = (a,b) => Math.sqrt((a[0]-b[0])**2 + (a[1]-b[1])**2 + (a[2]-b[2])**2);
+
+    function beep(good=true){
+      if(!state.soundOn) return;
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = good ? 'sine' : 'square';
+      o.frequency.setValueAtTime(good?660:180, ctx.currentTime);
+      g.gain.setValueAtTime(0.12, ctx.currentTime);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.12);
+    }
+
+    function save(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
+    function load(key, fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback }catch{ return fallback } }
+
+    /******************** App State ********************/
+    const state = {
+      theme: load('ucg_theme','aurora'),
+      soundOn: load('ucg_sound', true),
+      colorBlind: load('ucg_cb', false),
+      streak: load('ucg_streak', 0),
+      lastDay: load('ucg_lastDay', ''),
+      best: load('ucg_best', 0),
+      leaderboard: load('ucg_lb', []),
+    };
+
+    document.documentElement.setAttribute('data-theme', state.theme);
+    $('#soundToggle').textContent = state.soundOn ? 'On' : 'Off';
+    $('#cbToggle').textContent = state.colorBlind ? 'On' : 'Off';
+
+    function updateKPIs(){
+      $('#kpi-streak').textContent = state.streak + ' 🔥';
+      $('#kpi-best').textContent = state.best + ' ⭐';
+      // fake online count
+      $('#kpi-online').textContent = Intl.NumberFormat().format(1024 + Math.floor(performance.now()/10000)%300) + ' 🌍';
+    }
+
+    updateKPIs();
+
+    /******************** Router ********************/
+    const routes = {
+      '#/': 'home',
+      '#/play': 'play',
+      '#/play/hue': 'mode-hue',
+      '#/play/match': 'mode-match',
+      '#/play/mix': 'mode-mix',
+      '#/leaderboard': 'leaderboard',
+      '#/settings': 'settings',
+      '#/daily': 'daily',
+    };
+
+    function show(id){
+      $$('main section').forEach(s => s.classList.remove('active'));
+      const el = document.getElementById(id) || $('#notfound');
+      el.classList.add('active');
+    }
+
+    function onRoute(){
+      const hash = location.hash || '#/';
+      const id = routes[hash] || 'notfound';
+      show(id);
+      if(id.startsWith('mode-')) startMode(id);
+      if(id === 'leaderboard') renderLB();
+      if(id === 'daily') setupDaily();
+    }
+
+    window.addEventListener('hashchange', onRoute);
+    onRoute();
+
+    $('#playNowTop').addEventListener('click', ()=> location.hash = '#/play');
+
+    /******************** Hero Animation ********************/
+    (function hero(){
+      const grid = $('#heroGrid');
+      const cells = 36;
+      let hue = randInt(0, 360);
+      for(let i=0;i<cells;i++){
+        const d = document.createElement('div'); d.className = 'cell';
+        const h = (hue + i*5) % 360; const c = hslToHex(h, 80, 55);
+        d.style.background = c; grid.appendChild(d);
+      }
+      setInterval(()=>{
+        hue = (hue + 2) % 360; let i=0;
+        grid.childNodes.forEach(n=>{ const h=(hue + i*5)%360; n.style.background = hslToHex(h,80,55); i++; });
+      }, 120);
+    })();
+
+    /******************** Color-Blind Mode Helper ********************/
+    function applyCB(el){ if(!state.colorBlind) return; el.classList.add('pattern-dots'); }
+
+    /******************** Leaderboard ********************/
+    function addScore(mode, score){
+      const entry = { mode, player: 'You', score, date: new Date().toISOString().slice(0,10)};
+      state.leaderboard.push(entry);
+      state.leaderboard.sort((a,b)=>b.score-a.score);
+      state.leaderboard = state.leaderboard.slice(0, 50);
+      save('ucg_lb', state.leaderboard);
+      state.best = Math.max(state.best || 0, score);
+      save('ucg_best', state.best);
+      updateKPIs();
+    }
+
+    function renderLB(){
+      const tbody = $('#lbBody');
+      tbody.innerHTML = state.leaderboard.map(r=>`<tr><td>${r.mode}</td><td>${r.player}</td><td>${r.score}</td><td>${r.date}</td></tr>`).join('') || `<tr><td colspan="4">No scores yet. Play a round!</td></tr>`;
+    }
+
+    /******************** Streaks ********************/
+    function updateStreak(won){
+      const today = new Date().toISOString().slice(0,10);
+      if(state.lastDay !== today){
+        const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
+        state.streak = (state.lastDay === yesterday && won) ? (state.streak + 1) : (won ? 1 : state.streak);
+        state.lastDay = today;
+        save('ucg_lastDay', state.lastDay);
+        save('ucg_streak', state.streak);
+        updateKPIs();
+      }
+    }
+
+    /******************** MODE: HUE GUESS ********************/
+    let hueTimer, hueTime=60, hueScore=0, hueLevel=1;
+
+    function startHue(){
+      clearInterval(hueTimer); hueTime = 60; hueScore = 0; hueLevel=1;
+      $('#hueTime').textContent = hueTime; $('#hueScore').textContent = hueScore;
+      $('#hueProgress').style.width = '0%';
+      nextHueRound();
+      hueTimer = setInterval(()=>{
+        hueTime--; $('#hueTime').textContent = hueTime; $('#hueProgress').style.width = `${(60-hueTime)/60*100}%`;
+        if(hueTime<=0){ clearInterval(hueTimer); endMode('Hue Guess', hueScore); }
+      }, 1000);
+    }
+
+    function nextHueRound(){
+      const board = $('#hueBoard');
+      const size = Math.min(2 + Math.floor(hueLevel/2), 7); // grows up to 7x7
+      board.style.gridTemplateColumns = `repeat(${size}, minmax(48px, 70px))`;
+      board.innerHTML = '';
+      const baseHue = randInt(0,360), sat=80, light=55;
+      const diff = clamp(3, 10 - Math.floor(hueLevel/2), 10); // smaller diff as level increases
+      const oddHue = (baseHue + diff) % 360;
+      const oddIndex = randInt(0, size*size-1);
+
+      for(let i=0;i<size*size;i++){
+        const div = document.createElement('button');
+        div.className = 'cell'; div.setAttribute('aria-label','Color cell');
+        div.style.background = i===oddIndex ? hslToHex(oddHue, sat, light) : hslToHex(baseHue, sat, light);
+        if(state.colorBlind && i===oddIndex) div.classList.add('pattern-stripes');
+        div.addEventListener('click', ()=>{
+          if(i===oddIndex){ hueScore+=10; hueLevel++; beep(true); nextHueRound(); }
+          else { hueScore=Math.max(0,hueScore-5); beep(false); shake(board); }
+          $('#hueScore').textContent = hueScore;
+        });
+        board.appendChild(div);
+      }
+    }
+
+    $('#hueRestart').addEventListener('click', startHue);
+
+    /******************** MODE: COLOR MATCH ********************/
+    let matchTimer, matchTime=60, matchScore=0;
+
+    function startMatch(){
+      clearInterval(matchTimer); matchTime=60; matchScore=0; $('#matchScore').textContent=0; $('#matchTime').textContent=60; $('#matchProgress').style.width='0%';
+      nextMatchRound();
+      matchTimer = setInterval(()=>{
+        matchTime--; $('#matchTime').textContent = matchTime; $('#matchProgress').style.width = `${(60-matchTime)/60*100}%`;
+        if(matchTime<=0){ clearInterval(matchTimer); endMode('Color Match', matchScore); }
+      }, 1000);
+    }
+
+    function nextMatchRound(customTargetHex){
+      const targetHex = customTargetHex || hslToHex(randInt(0,360), randInt(60,90), randInt(45,65));
+      $('#matchTarget').style.background = targetHex; $('#matchHex').textContent = targetHex.toUpperCase();
+      const choicesWrap = $('#matchChoices'); choicesWrap.innerHTML = '';
+      const correctIndex = randInt(0,5);
+      for(let i=0;i<6;i++){
+        let hex;
+        if(i===correctIndex) hex = targetHex; else {
+          const [r,g,b] = hexToRgb(targetHex);
+          const noise = () => clamp(0, r + randInt(-40,40), 255);
+          hex = rgbToHex(
+            clamp(0, r + randInt(-40,40),255),
+            clamp(0, g + randInt(-40,40),255),
+            clamp(0, b + randInt(-40,40),255)
+          );
+        }
+        const btn = document.createElement('button'); btn.className='swatch'; btn.style.background = hex; applyCB(btn);
+        btn.addEventListener('click', ()=>{
+          if(i===correctIndex){ matchScore+=10; beep(true); nextMatchRound(); }
+          else { matchScore=Math.max(0,matchScore-5); beep(false); shake(choicesWrap); }
+          $('#matchScore').textContent = matchScore;
+        });
+        choicesWrap.appendChild(btn);
+      }
+    }
+
+    $('#matchRestart').addEventListener('click', startMatch);
+
+    /******************** MODE: MIX & WIN ********************/
+    let mixTimer, mixTime=60, mixScore=0, mixTarget=[128,128,128];
+    const rR = $('#rRange'), gR = $('#gRange'), bR = $('#bRange');
+
+    function startMix(){
+      clearInterval(mixTimer); mixTime=60; mixScore=0; $('#mixScore').textContent=0; $('#mixTime').textContent=60; $('#mixProgress').style.width='0%';
+      mixTarget = [randInt(20,235), randInt(20,235), randInt(20,235)];
+      $('#mixTarget').style.background = rgbToHex(...mixTarget);
+      $('#mixTargetHex').textContent = rgbToHex(...mixTarget).toUpperCase();
+      updateMixPreview();
+      mixTimer = setInterval(()=>{
+        mixTime--; $('#mixTime').textContent = mixTime; $('#mixProgress').style.width = `${(60-mixTime)/60*100}%`;
+        if(mixTime<=0){ clearInterval(mixTimer); endMode('Mix & Win', mixScore); }
+      }, 1000);
+    }
+
+    function updateMixPreview(){
+      const cur = [parseInt(rR.value), parseInt(gR.value), parseInt(bR.value)];
+      const hex = rgbToHex(...cur); $('#mixCurrent').style.background = hex; $('#mixCurrentHex').textContent = hex.toUpperCase();
+      $('#mixDelta').textContent = 'Δ ' + Math.round(distance(cur, mixTarget));
+    }
+
+    [rR,gR,bR].forEach(r=> r.addEventListener('input', updateMixPreview));
+
+    $('#mixSubmit').addEventListener('click', ()=>{
+      const cur = [parseInt(rR.value), parseInt(gR.value), parseInt(bR.value)];
+      const d = distance(cur, mixTarget);
+      let pts = 0;
+      if(d < 10) { pts = 20; }
+      else if(d < 25) { pts = 12; }
+      else if(d < 45) { pts = 8; }
+      else if(d < 65) { pts = 5; }
+      else { pts = 2; }
+      mixScore += pts; $('#mixScore').textContent = mixScore; beep(d<45);
+      // new target
+      mixTarget = [randInt(20,235), randInt(20,235), randInt(20,235)];
+      $('#mixTarget').style.background = rgbToHex(...mixTarget);
+      $('#mixTargetHex').textContent = rgbToHex(...mixTarget).toUpperCase();
+      updateMixPreview();
+    });
+
+    $('#mixRestart').addEventListener('click', startMix);
+
+    /******************** DAILY CHALLENGE ********************/
+    let dailyTimer, dailyTime=60, dailyScore=0, dailyColor='#ff00aa';
+
+    function todaysSeed(){
+      // deterministic color by date
+      const d = new Date().toISOString().slice(0,10).replaceAll('-','');
+      let x = 0; for(const c of d) x = (x*31 + c.charCodeAt(0)) % 360;
+      return x;
+    }
+
+    function setupDaily(){
+      const h = todaysSeed(); dailyColor = hslToHex(h, 75, 55);
+      $('#dailyTarget').style.background = dailyColor; $('#dailyHex').textContent = dailyColor.toUpperCase();
+      $('#dailyPlayArea').classList.add('hidden');
+      $('#dailyTime').textContent = 60; $('#dailyScore').textContent = 0; $('#dailyProgress').style.width='0%';
+    }
+
+    $('#dailyStart').addEventListener('click', ()=>{
+      $('#dailyPlayArea').classList.remove('hidden');
+      clearInterval(dailyTimer); dailyTime=60; dailyScore=0; $('#dailyScore').textContent=0;
+      nextDailyRound();
+      dailyTimer = setInterval(()=>{
+        dailyTime--; $('#dailyTime').textContent = dailyTime; $('#dailyProgress').style.width = `${(60-dailyTime)/60*100}%`;
+        if(dailyTime<=0){ clearInterval(dailyTimer); endDaily(); }
+      }, 1000);
+    });
+
+    function nextDailyRound(){
+      const wrap = $('#dailyChoices'); wrap.innerHTML='';
+      const correct = randInt(0,5);
+      for(let i=0;i<6;i++){
+        let hex;
+        if(i===correct) hex = dailyColor; else {
+          const [r,g,b] = hexToRgb(dailyColor);
+          hex = rgbToHex(
+            clamp(0, r + randInt(-35,35),255),
+            clamp(0, g + randInt(-35,35),255),
+            clamp(0, b + randInt(-35,35),255)
+          );
+        }
+        const btn = document.createElement('button'); btn.className='swatch'; btn.style.background = hex; applyCB(btn);
+        btn.addEventListener('click', ()=>{
+          if(i===correct){ dailyScore+=12; beep(true); nextDailyRound(); }
+          else { dailyScore=Math.max(0,dailyScore-6); beep(false); shake(wrap); }
+          $('#dailyScore').textContent = dailyScore;
+        });
+        wrap.appendChild(btn);
+      }
+    }
+
+    function endDaily(){
+      addScore('Daily', dailyScore); renderLB(); updateStreak(dailyScore>0); alert(`Daily finished! Score: ${dailyScore}`);
+    }
+
+    /******************** Mode Lifecycle ********************/
+    function startMode(id){
+      if(id==='mode-hue') startHue();
+      if(id==='mode-match') startMatch();
+      if(id==='mode-mix') startMix();
+    }
+
+    function endMode(mode, score){
+      addScore(mode, score); renderLB(); alert(`${mode} finished! Score: ${score}`);
+    }
+
+    function shake(el){
+      el.animate([
+        { transform:'translateX(0)' },
+        { transform:'translateX(-6px)' },
+        { transform:'translateX(6px)' },
+        { transform:'translateX(0)' },
+      ], { duration:180, iterations:1 });
+    }
+
+    /******************** Settings ********************/
+    $$('[data-theme-btn]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const theme = btn.getAttribute('data-theme-btn');
+        state.theme = theme; save('ucg_theme', theme);
+        document.documentElement.setAttribute('data-theme', theme);
+      });
+    });
+
+    $('#soundToggle').addEventListener('click', ()=>{
+      state.soundOn = !state.soundOn; save('ucg_sound', state.soundOn);
+      $('#soundToggle').textContent = state.soundOn ? 'On' : 'Off';
+    });
+
+    $('#cbToggle').addEventListener('click', ()=>{
+      state.colorBlind = !state.colorBlind; save('ucg_cb', state.colorBlind);
+      $('#cbToggle').textContent = state.colorBlind ? 'On' : 'Off';
+    });
+
+    $('#resetData').addEventListener('click', ()=>{
+      if(confirm('Reset all local progress?')){
+        ['ucg_theme','ucg_sound','ucg_cb','ucg_streak','ucg_lastDay','ucg_best','ucg_lb'].forEach(k=> localStorage.removeItem(k));
+        location.reload();
+      }
+    });
+
+    /******************** Photo Color Extraction ********************/
+    const photoInput = $('#photoInput');
+
+    photoInput.addEventListener('change', e=>{
+      const file = e.target.files?.[0]; if(!file) return;
+      const img = new Image(); img.onload = ()=>{
+        const canvas = $('#photoCanvas'); const ctx = canvas.getContext('2d');
+        const scale = Math.min(canvas.width/img.width, canvas.height/img.height);
+        const w = Math.floor(img.width*scale), h = Math.floor(img.height*scale);
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img, 0,0,w,h);
+        const data = ctx.getImageData(0,0,w,h).data;
+        // Simple average color & a few sampled swatches
+        let r=0,g=0,b=0,count=0; const samples=[];
+        for(let y=0;y<h;y+=Math.max(1,Math.floor(h/20))){
+          for(let x=0;x<w;x+=Math.max(1,Math.floor(w/20))){
+            const i=(y*w+x)*4; const sr=data[i], sg=data[i+1], sb=data[i+2];
+            samples.push([sr,sg,sb]); r+=sr; g+=sg; b+=sb; count++;
+          }
+        }
+        r=Math.round(r/count); g=Math.round(g/count); b=Math.round(b/count);
+        const avg = rgbToHex(r,g,b);
+        // show swatches
+        const holder = $('#photoSwatches'); holder.innerHTML='';
+        const make = (hex, label) => {
+          const d = document.createElement('button'); d.className='swatch'; d.style.background = hex; d.title = label; d.ariaLabel = label; applyCB(d);
+          holder.appendChild(d);
+          d.addEventListener('click', ()=>{
+            // start a Color Match round using this as target
+            location.hash = '#/play/match';
+            setTimeout(()=> nextMatchRound(hex), 60);
+          });
+        }
+        make(avg, 'Average');
+        // a few random samples
+        for(let i=0;i<5;i++){
+          const s = samples[randInt(0, samples.length-1)]; make(rgbToHex(...s), 'Sample');
+        }
+        alert('Photo colors loaded! Tap a swatch to play Color Match using it.');
+      }
+      img.src = URL.createObjectURL(file);
+    });
+
+    /******************** Keyboard Shortcuts ********************/
+    window.addEventListener('keydown', (e)=>{
+      if(e.key==='p') location.hash = '#/play';
+      if(e.key==='h') location.hash = '#/play/hue';
+      if(e.key==='m') location.hash = '#/play/match';
+      if(e.key==='x') location.hash = '#/play/mix';
+    });
+  </script>
+</body>
+</html>
